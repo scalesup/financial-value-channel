@@ -1,0 +1,102 @@
+# AI Podcast Autopilot - Automated Daily Pipeline
+# Runs twice daily on GitHub Actions (free tier: 2000 min/month)
+# Each run produces 1 long-form episode + 3 shorts
+
+name: Daily AI Podcast Production
+
+on:
+  # Run twice daily: 8 AM and 4 PM UTC
+  schedule:
+    - cron: '0 8 * * *'    # Episode 1: 8:00 AM UTC (3 AM EST / 12 AM PST)
+    - cron: '0 16 * * *'   # Episode 2: 4:00 PM UTC (11 AM EST / 8 AM PST)
+
+  # Manual trigger for testing
+  workflow_dispatch:
+    inputs:
+      episodes:
+        description: 'Number of episodes to produce'
+        required: false
+        default: '1'
+      upload:
+        description: 'Upload to YouTube?'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+env:
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+  YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+  YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+
+jobs:
+  produce-podcast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45  # Safety timeout
+
+    steps:
+      # ── Setup ──────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      # ── Restore episode counter ────────────────────────
+      - name: Restore episode counter
+        uses: actions/cache@v4
+        with:
+          path: output/episode_counter.txt
+          key: episode-counter-${{ github.run_number }}
+          restore-keys: |
+            episode-counter-
+
+      # ── Restore host assets ────────────────────────────
+      - name: Restore host screen
+        uses: actions/cache@v4
+        with:
+          path: assets/host_screen.png
+          key: host-screen-v1
+
+      # ── Run Pipeline ───────────────────────────────────
+      - name: Run podcast pipeline
+        run: |
+          EPISODES="${{ github.event.inputs.episodes || '1' }}"
+          UPLOAD_FLAG=""
+          if [ "${{ github.event.inputs.upload }}" = "false" ]; then
+            UPLOAD_FLAG="--no-upload"
+          fi
+          python -m src.pipeline --episodes "$EPISODES" $UPLOAD_FLAG
+
+      # ── Save artifacts for debugging ───────────────────
+      - name: Upload run logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-logs-${{ github.run_number }}
+          path: |
+            output/run_log_*.json
+            output/scripts/*.json
+          retention-days: 7
+
+      # ── Save episode counter ───────────────────────────
+      - name: Save episode counter
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: output/episode_counter.txt
+          key: episode-counter-${{ github.run_number }}

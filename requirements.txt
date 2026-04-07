@@ -1,0 +1,23 @@
+# AI Podcast Autopilot - Dependencies (all free/open-source)
+# Install: pip install -r requirements.txt
+
+# ── Core ──
+edge-tts>=6.1.0              # Free Microsoft TTS (no API key needed)
+google-generativeai>=0.8.0   # Gemini API (free tier: 15 RPM, 1M tokens/day)
+feedparser>=6.0.0            # RSS feed parsing for topic discovery
+beautifulsoup4>=4.12.0       # Web scraping for news
+requests>=2.31.0             # HTTP requests
+pydub>=0.25.1                # Audio manipulation
+Pillow>=10.0.0               # Image processing
+numpy>=1.24.0                # Audio processing
+
+# ── YouTube Upload ──
+google-auth>=2.23.0
+google-auth-oauthlib>=1.1.0
+google-auth-httplib2>=0.1.1
+google-api-python-client>=2.100.0
+
+# ── Utilities ──
+python-dotenv>=1.0.0         # .env file support for local dev
+schedule>=1.2.0              # Job scheduling (local fallback)
+jinja2>=3.1.0                # Template rendering for scripts
